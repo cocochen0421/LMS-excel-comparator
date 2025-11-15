@@ -159,7 +159,7 @@ def compare_excel(old_file_path: str, new_file_path: str, old_sheet: str, new_sh
         df_2025_merged['Manual_Review'] = df_2025_merged['Address'].isin(duplicate_addresses_std)
         df_2025_merged['Review_Reason'] = np.where(
             df_2025_merged['Manual_Review'],
-            'Duplicate address in 2024 (可能对应不同 LMS)',
+            'Duplicate address in 去年 (可能对应不同 LMS)',
             ''
         )
 
@@ -200,14 +200,13 @@ def compare_excel(old_file_path: str, new_file_path: str, old_sheet: str, new_sh
         with open(output_path, 'w', encoding='utf-8-sig') as f:
             f.write(csv_str)
 
-        return output_path  # 返回文件路径，不是元组！
+        return output_path  
 
     except Exception as e:
         raise gr.Error(f"对比失败: {str(e)}")
 
 # ========== 获取 sheets ==========
 def get_sheets(old_file, new_file):
-    # old_file 和 new_file 是字符串路径（不是文件对象！）
     try:
         old_wb = load_workbook(old_file, read_only=True)
         new_wb = load_workbook(new_file, read_only=True)
@@ -223,8 +222,8 @@ def get_sheets(old_file, new_file):
 with gr.Blocks(title="LMS Excel 对比工具") as demo:
     gr.Markdown("## 📊 LMS Excel 对比工具（本地运行 · 不留痕）")
     with gr.Row():
-        old_file = gr.File(label="📤 上传去年Excel（旧）", file_types=[".xlsx"])
-        new_file = gr.File(label="📤 上传今年Excel（新）", file_types=[".xlsx"])
+        old_file = gr.File(label="📤 上传去年excel表格", file_types=[".xlsx"])
+        new_file = gr.File(label="📤 上传今年excel表格", file_types=[".xlsx"])
     load_btn = gr.Button("🔍 读取工作表")
 
     with gr.Row():
@@ -238,4 +237,4 @@ with gr.Blocks(title="LMS Excel 对比工具") as demo:
     compare_btn.click(compare_excel, [old_file, new_file, old_sheet, new_sheet], output_file)
 
 if __name__ == "__main__":
-    demo.launch(inbrowser=True)
+    demo.launch()
