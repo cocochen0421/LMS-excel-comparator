@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>LMS Excel 对比工具</title>
+    <style>
+        body { font-family: Arial; max-width: 800px; margin: 40px auto; padding: 20px; }
+        .form-group { margin: 15px 0; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        select, button, input { padding: 8px; width: 100%; margin-top: 5px; }
+        button { background: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:disabled { background: #cccccc; }
+        #result { margin-top: 20px; color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>📊 LMS Excel 对比工具</h1>
+    <form id="uploadForm">
+        <div class="form-group">
+            <label>📤 上传 2024 年 Excel 文件（旧版）</label>
+            <input type="file" id="oldFile" accept=".xlsx,.xls" required>
+        </div>
+        <div class="form-group">
+            <label>📤 上传 2025 年 Excel 文件（新版）</label>
+            <input type="file" id="newFile" accept=".xlsx,.xls" required>
+        </div>
+        <button type="submit">🔍 读取工作表</button>
+    </form>
+
+    <div id="sheetSelection" style="display:none;">
+        <h2>📝 请选择要对比的工作表</h2>
+        <div class="form-group">
+            <label>2024 年文件中的工作表</label>
+            <select id="oldSheet"></select>
+        </div>
+        <div class="form-group">
+            <label>2025 年文件中的工作表</label>
+            <select id="newSheet"></select>
+        </div>
+        <button id="compareBtn">✅ 开始对比并下载结果</button>
+    </div>
+
+    <div id="result"></div>
+
+    <script>
+        let filePaths = {};
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const oldFile = document.getElementById('oldFile').files[0];
+            const newFile = document.getElementById('newFile').files[0];
+            if (!oldFile || !newFile) return;
+
+            const formData = new FormData();
+            formData.append('old_file', oldFile);
+            formData.append('new_file', newFile);
+
+            const res = await fetch('/get_sheets', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.error) {
+                document.getElementById('result').innerHTML = `<p class="error">❌ ${data.error}</p>`;
+                return;
+            }
+
+            filePaths = { old_path: data.old_path, new_path: data.new_path };
+
+            const oldSelect = document.getElementById('oldSheet');
+            const newSelect = document.getElementById('newSheet');
+            oldSelect.innerHTML = '';
+            newSelect.innerHTML = '';
+
+            data.old_sheets.forEach(sheet => {
+                const opt = document.createElement('option');
+                opt.value = sheet;
+                opt.textContent = sheet;
+                oldSelect.appendChild(opt);
+            });
+            data.new_sheets.forEach(sheet => {
+                const opt = document.createElement('option');
+                opt.value = sheet;
+                opt.textContent = sheet;
+                newSelect.appendChild(opt);
+            });
+
+            document.getElementById('sheetSelection').style.display = 'block';
+        });
+
+        document.getElementById('compareBtn').addEventListener('click', async () => {
+            const oldSheet = document.getElementById('oldSheet').value;
+            const newSheet = document.getElementById('newSheet').value;
+
+            const payload = {
+                old_path: filePaths.old_path,
+                new_path: filePaths.new_path,
+                old_sheet: oldSheet,
+                new_sheet: newSheet
+            };
+
+            const res = await fetch('/compare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.headers.get('Content-Type')?.includes('text/csv')) {
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'merged_output_2025.csv';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                document.getElementById('result').innerHTML = '<p>✅ 对比完成！文件已下载。</p>';
+            } else {
+                const err = await res.json();
+                document.getElementById('result').innerHTML = `<p class="error">❌ ${err.error}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>
